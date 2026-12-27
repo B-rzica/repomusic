@@ -29,7 +29,7 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Aceitar licenças do Android SDK e instalar NDK
+      - name: Aceitar licenças do Android SDK e instalar NDK 29
         run: |
           yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses || true
           yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "ndk;29.0.13846066" || true
@@ -38,6 +38,15 @@ jobs:
         run: |
           flutter create --platforms=android --org com.pedaleira --project-name pedaleira .
           dart tool/setup_android.dart
+
+      - name: Ajustar NDK e minSdk para android_midi
+        run: |
+          sed -i 's/minSdk = .*/minSdk = 29/' android/app/build.gradle.kts
+          if grep -q "ndkVersion" android/app/build.gradle.kts; then
+            sed -i 's/ndkVersion = .*/ndkVersion = "29.0.13846066"/' android/app/build.gradle.kts
+          else
+            sed -i '/^android {/a \    ndkVersion = "29.0.13846066"' android/app/build.gradle.kts
+          fi
 
       - name: Compilar
         run: |
