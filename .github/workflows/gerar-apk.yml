@@ -29,6 +29,11 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Aceitar licenças do Android SDK e instalar NDK
+        run: |
+          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "ndk;29.0.13846066" || true
+
       - name: Criar a pasta android/ e ligar o motor de áudio
         run: |
           flutter create --platforms=android --org com.pedaleira --project-name pedaleira .
