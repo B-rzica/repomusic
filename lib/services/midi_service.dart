@@ -47,7 +47,7 @@ class MidiService {
       for (final d in devices) {
         for (final p in d.ports) {
           // CORREÇÃO: o tipo é o enum MidiPortType.IN, não string
-          if (p.type == MidiPortType.IN) {
+         if (p.type == 'IN') { 
             chosen = d;
             inPort = p;
             break;
