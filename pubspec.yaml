@@ -12,7 +12,8 @@ dependencies:
   flutter:
     sdk: flutter
   ffi: ^2.1.0
-
+  android_midi: ^0.20.0
+  
 dev_dependencies:
   flutter_test:
     sdk: flutter
