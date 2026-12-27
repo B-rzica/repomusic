@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:android_midi/android_midi.dart';
+import 'package:android_midi/models/midi_device.dart'; 
+import 'package:android_midi/models/midi_port.dart';  
 import 'package:flutter/foundation.dart';
 import '../state/rig_controller.dart';
 
