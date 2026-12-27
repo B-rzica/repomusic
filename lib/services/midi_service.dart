@@ -11,7 +11,7 @@ class MidiService {
   int? _handle;
   StreamSubscription? _sub;
 
-  // Ajuste estes números conforme os CCs do seu controlador
+  // Ajuste os números CC conforme o seu controlador
   static const Map<int, String> ccToPedal = {
     20: 'od_green',
     21: 'dist_rodent',
@@ -27,28 +27,49 @@ class MidiService {
     31: 'flanger',
   };
 
-  Future init() async {
+  // CCs para funções globais
+  static const int ccPresetDown = 80;
+  static const int ccPresetUp = 81;
+  static const int ccTuner = 82;
+  static const int ccAudioToggle = 83;
+
+  Future<void> init() async {
     try {
       final devices = await _midi.listDevices();
-      if (devices.isEmpty) return debugPrint('MIDI: nenhum dispositivo.');
+      if (devices.isEmpty) {
+        debugPrint('MIDI: nenhum dispositivo encontrado.');
+        return;
+      }
 
       MidiDevice? chosen;
       MidiPort? inPort;
+
       for (final d in devices) {
         for (final p in d.ports) {
-          if (p.type == 'IN') { chosen = d; inPort = p; break; }
+          // CORREÇÃO: o tipo é o enum MidiPortType.IN, não string
+          if (p.type == MidiPortType.IN) {
+            chosen = d;
+            inPort = p;
+            break;
+          }
         }
         if (chosen != null) break;
       }
+
       if (chosen == null || inPort == null) {
-        return debugPrint('MIDI: nenhuma porta IN encontrada.');
+        debugPrint('MIDI: nenhuma porta IN encontrada.');
+        return;
       }
 
       _handle = await _midi.openMidiDevice(chosen, inPort);
-      if (_handle == null) return debugPrint('MIDI: falha ao abrir.');
+      if (_handle == null) {
+        debugPrint('MIDI: falha ao abrir o dispositivo.');
+        return;
+      }
+
       debugPrint('MIDI: conectado a ${chosen.name}');
-      // pollInterval menor = menos latência (50ms padrão)
-      _sub = _midi.receiveMidiStream(_handle!, pollInterval: const Duration(milliseconds: 20))
+      _sub = _midi
+          .receiveMidiStream(_handle!, pollInterval: const Duration(milliseconds: 20))
           .listen(_onMidiData);
     } catch (e) {
       debugPrint('MIDI: erro $e');
@@ -57,31 +78,54 @@ class MidiService {
 
   void _onMidiData(Uint8List data) {
     if (data.isEmpty) return;
+
     final type = data[0] & 0xF0;
 
     // Control Change
     if (type == 0xB0 && data.length >= 3) {
-      final cc = data[1], value = data[2];
-      if (value >= 64) { // só no "pressionar"
-        final typeId = ccToPedal[cc];
-        if (typeId != null) _togglePedal(typeId);
+      final cc = data[1];
+      final value = data[2];
+      if (value >= 64) {
+        _handleControlChange(cc, value);
       }
     }
-    // Program Change (troca preset pelo índice)
+    // Program Change
     else if (type == 0xC0 && data.length >= 2) {
       _loadPresetByIndex(data[1]);
     }
   }
 
-  void _togglePedal(String typeId) {
-    for (final b in _controller.blocks) {
-      if (b.typeId == typeId) {
-        _controller.toggleBypass(b.uid);
-        debugPrint('MIDI: toggle $typeId');
-        return;
-      }
+  void _handleControlChange(int cc, int value) {
+    // Navegação de presets
+    if (cc == ccPresetDown) {
+      _controller.stepPreset(-1);
+      return;
     }
-    debugPrint('MIDI: $typeId não está na cadeia atual.');
+    if (cc == ccPresetUp) {
+      _controller.stepPreset(1);
+      return;
+    }
+    if (cc == ccTuner) {
+      _controller.tunerOn();
+      return;
+    }
+    if (cc == ccAudioToggle) {
+      _controller.toggleAudio();
+      return;
+    }
+
+    // Alternar pedal por tipo
+    final typeId = ccToPedal[cc];
+    if (typeId != null) {
+      for (final b in _controller.blocks) {
+        if (b.typeId == typeId) {
+          _controller.toggleBypass(b.uid);
+          debugPrint('MIDI: toggle $typeId');
+          return;
+        }
+      }
+      debugPrint('MIDI: pedal $typeId não está na cadeia atual.');
+    }
   }
 
   void _loadPresetByIndex(int index) {
@@ -93,6 +137,8 @@ class MidiService {
 
   void dispose() {
     _sub?.cancel();
-    if (_handle != null) _midi.closeMidiDevice(_handle!);
+    if (_handle != null) {
+      _midi.closeMidiDevice(_handle!);
+    }
   }
 }
